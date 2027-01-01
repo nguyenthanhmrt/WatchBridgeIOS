@@ -1,0 +1,9 @@
+Package: com.watchbridge.bulletin
+Name: WatchBridge BulletinBridge (iOS 15.8)
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Description: SpringBoard BulletinBoard, CallKit & MediaRemote bridge forwarding Zalo, SMS, Calls and Quick Replies between iOS 15.8 and WatchBridge for Apple Watch watchOS 26.5.
+Maintainer: WatchBridge Developer
+Author: WatchBridge Developer
+Section: Tweaks
+Depends: mobilesubstrate (>= 0.9.5000)

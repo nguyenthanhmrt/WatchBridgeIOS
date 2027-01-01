@@ -1,0 +1,9 @@
+.DS_Store
+build/
+DerivedData/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+artifacts/
+tweak-artifacts/
+Tweak/WatchBridgeBulletinTweak/.theos/
+Tweak/WatchBridgeBulletinTweak/packages/

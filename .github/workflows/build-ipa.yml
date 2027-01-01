@@ -1,0 +1,138 @@
+name: Build WatchBridge iOS 15.8 IPA & Rootless Tweak
+
+on:
+  workflow_dispatch:
+    inputs:
+      watchos_deployment_target:
+        description: "watchOS Deployment Target (10.0 tương thích mọi watchOS tới 26.5; đặt 26.0 nếu runner có Xcode 26)"
+        required: false
+        default: "10.0"
+      include_watch_embed:
+        description: "Nhúng Watch Companion app vào IPA (bật nếu cài qua AltStore/Xcode, tắt nếu cần IPA nhẹ nhất cho TrollStore)"
+        required: false
+        type: boolean
+        default: true
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-ios-ipa:
+    name: Build iOS 15.8 IPA (TrollStore + Sideload) & Watch App
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Inspect Xcode & SDKs
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Install XcodeGen & ldid
+        run: |
+          brew install xcodegen ldid
+
+      - name: Configure watchOS deployment target
+        run: |
+          TARGET="${{ github.event.inputs.watchos_deployment_target || '10.0' }}"
+          sed -i '' "s/watchOS: \"10.0\"/watchOS: \"${TARGET}\"/g" project.yml
+          sed -i '' "s/WATCHOS_DEPLOYMENT_TARGET: \"10.0\"/WATCHOS_DEPLOYMENT_TARGET: \"${TARGET}\"/g" project.yml
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build WatchBridge iOS 15.8 (Sideload Unsigned)
+        run: |
+          xcodebuild \
+            -project WatchBridgeIOS.xcodeproj \
+            -scheme WatchBridgeApp \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/sideload \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+      - name: Package WatchBridgeIOS-Sideload.ipa (AltStore / Sideloadly)
+        run: |
+          mkdir -p artifacts Payload
+          cp -R build/sideload/Build/Products/Release-iphoneos/WatchBridge.app Payload/
+          zip -qry artifacts/WatchBridgeIOS-v1.0.0-Sideload.ipa Payload
+          rm -rf Payload
+
+      - name: Build WatchBridge iOS 15.8 (TrollStore Extended Entitlements)
+        run: |
+          xcodebuild \
+            -project WatchBridgeIOS.xcodeproj \
+            -scheme WatchBridgeApp \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/trollstore \
+            CODE_SIGN_ENTITLEMENTS=WatchBridgeApp/WatchBridgeIOS-TrollStore.entitlements \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Sign with ldid & Package WatchBridgeIOS-TrollStore.ipa
+        run: |
+          mkdir -p artifacts Payload
+          cp -R build/trollstore/Build/Products/Release-iphoneos/WatchBridge.app Payload/
+          ldid -SWatchBridgeApp/WatchBridgeIOS-TrollStore.entitlements Payload/WatchBridge.app/WatchBridge
+          zip -qry artifacts/WatchBridgeIOS-v1.0.0-TrollStore.ipa Payload
+          rm -rf Payload
+
+      - name: Build Standalone WatchBridgeWatch (watchOS 26.5 compatible)
+        run: |
+          xcodebuild \
+            -project WatchBridgeIOS.xcodeproj \
+            -scheme WatchBridgeWatch \
+            -configuration Release \
+            -sdk watchos \
+            -destination 'generic/platform=watchOS' \
+            -derivedDataPath build/watch \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          mkdir -p artifacts WatchPayload
+          cp -R build/watch/Build/Products/Release-watchos/WatchBridgeWatch.app WatchPayload/
+          zip -qry artifacts/WatchBridgeWatch-v1.0.0-watchOS.ipa WatchPayload
+          rm -rf WatchPayload
+
+      - name: Upload IPA Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: WatchBridgeIOS-IPAs
+          path: artifacts/*.ipa
+
+  build-rootless-tweak:
+    name: Build Rootless Jailbreak Tweak (.deb for Dopamine / palera1n iOS 15.8)
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Theos & SDKs
+        run: |
+          brew install ldid xz dpkg
+          git clone --recursive --depth 1 https://github.com/theos/theos.git $HOME/theos
+          curl -sSL https://github.com/theos/sdks/archive/refs/heads/master.tar.gz | tar -xz -C $HOME/theos/sdks --strip-components=1
+
+      - name: Build Rootless .deb (iOS 15.8 arm64)
+        env:
+          THEOS: ${{ env.HOME }}/theos
+          THEOS_PACKAGE_SCHEME: rootless
+        run: |
+          cd Tweak/WatchBridgeBulletinTweak
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+          mkdir -p ../../tweak-artifacts
+          cp packages/*.deb ../../tweak-artifacts/
+
+      - name: Upload Tweak .deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: WatchBridgeBulletinTweak-Rootless-DEB
+          path: tweak-artifacts/*.deb

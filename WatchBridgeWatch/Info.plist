@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>vi</string>
+    <key>CFBundleDisplayName</key>
+    <string>WatchBridge</string>
+    <key>CFBundleExecutable</key>
+    <string>$(EXECUTABLE_NAME)</string>
+    <key>CFBundleIdentifier</key>
+    <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>$(PRODUCT_NAME)</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>$(MARKETING_VERSION)</string>
+    <key>CFBundleVersion</key>
+    <string>$(CURRENT_PROJECT_VERSION)</string>
+    <key>WKApplication</key>
+    <true/>
+    <key>WKRunsIndependentlyOfCompanionApp</key>
+    <true/>
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>bluetooth-central</string>
+    </array>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>WatchBridge dùng Bluetooth để kết nối trực tiếp tới iPhone iOS 15.8 nhận thông báo Zalo, cuộc gọi và điều khiển từ xa.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>WatchBridge dùng Wi-Fi nội bộ để nhận xem trước Camera Remote mượt từ iPhone iOS 15.8.</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_watchbridge._tcp</string>
+    </array>
+    <key>NSHealthShareUsageDescription</key>
+    <string>WatchBridge đọc nhịp tim, SpO2 và bước chân từ cảm biến Apple Watch để đồng bộ về iPhone iOS 15.8.</string>
+    <key>NSHealthUpdateUsageDescription</key>
+    <string>WatchBridge sử dụng cảm biến sức khỏe Apple Watch để đo và đồng bộ trực tiếp.</string>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsArbitraryLoads</key>
+        <true/>
+        <key>NSAllowsLocalNetworking</key>
+        <true/>
+    </dict>
+</dict>
+</plist>

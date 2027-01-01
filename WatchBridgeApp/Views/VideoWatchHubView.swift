@@ -1,7 +1,5 @@
 import SwiftUI
 import AVKit
-import PhotosUI
-import UniformTypeIdentifiers
 import WebKit
 
 /// Tab 2: "Video" — Real-time synced Video, YouTube & TikTok hub casting directly to Apple Watch (watchOS 26.5).
@@ -394,44 +392,46 @@ struct VideoWatchHubView: View {
     }
 }
 
-// MARK: - PHPicker Video Selector (iOS 15.8+)
+// MARK: - UIImagePickerController Video Selector (100% iOS 15.0–15.8 compatible, avoids Xcode 16 libswiftPhotosUI.dylib crash)
 
 private struct LocalVideoPicker: UIViewControllerRepresentable {
     let onPicked: (URL?) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(onPicked: onPicked) }
 
-    func makeUIViewController(context: Context) -> PHPickerViewController {
-        var cfg = PHPickerConfiguration()
-        cfg.filter = .videos
-        cfg.selectionLimit = 1
-        let picker = PHPickerViewController(configuration: cfg)
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .photoLibrary
+        picker.mediaTypes = ["public.movie"]
+        picker.videoExportPreset = AVAssetExportPresetPassthrough
+        picker.allowsEditing = false
         picker.delegate = context.coordinator
         return picker
     }
 
-    func updateUIViewController(_ uiViewController: PHPickerViewController, context: Context) {}
+    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
 
-    final class Coordinator: NSObject, PHPickerViewControllerDelegate {
+    final class Coordinator: NSObject, UINavigationControllerDelegate, UIImagePickerControllerDelegate {
         let onPicked: (URL?) -> Void
         init(onPicked: @escaping (URL?) -> Void) { self.onPicked = onPicked }
 
-        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-            guard let provider = results.first?.itemProvider,
-                  provider.hasItemConformingToTypeIdentifier(UTType.movie.identifier) else {
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+            onPicked(nil)
+        }
+
+        func imagePickerController(
+            _ picker: UIImagePickerController,
+            didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
+        ) {
+            guard let mediaURL = info[.mediaURL] as? URL else {
                 onPicked(nil)
                 return
             }
-            provider.loadFileRepresentation(forTypeIdentifier: UTType.movie.identifier) { url, _ in
-                guard let url = url else {
-                    DispatchQueue.main.async { self.onPicked(nil) }
-                    return
-                }
-                let dest = FileManager.default.temporaryDirectory
-                    .appendingPathComponent("wb_cast_\(UUID().uuidString).\(url.pathExtension.isEmpty ? "mp4" : url.pathExtension)")
-                try? FileManager.default.copyItem(at: url, to: dest)
-                DispatchQueue.main.async { self.onPicked(dest) }
-            }
+            let ext = mediaURL.pathExtension.isEmpty ? "mp4" : mediaURL.pathExtension
+            let dest = FileManager.default.temporaryDirectory
+                .appendingPathComponent("wb_cast_\(UUID().uuidString).\(ext)")
+            try? FileManager.default.copyItem(at: mediaURL, to: dest)
+            onPicked(dest)
         }
     }
 }

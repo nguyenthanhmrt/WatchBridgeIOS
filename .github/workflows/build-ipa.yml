@@ -59,10 +59,15 @@ jobs:
         run: |
           mkdir -p artifacts Payload
           cp -R build/sideload/Build/Products/Release-iphoneos/WatchBridge.app Payload/
-          echo "=== Verifying Info.plist inside Sideload IPA ==="
+          echo "=== Verifying Info.plist & Mach-O dylibs (iOS 15 safe) ==="
           plutil -p Payload/WatchBridge.app/Info.plist
           grep -q "NSBluetoothAlwaysUsageDescription" <(plutil -p Payload/WatchBridge.app/Info.plist)
-          zip -qry artifacts/WatchBridgeIOS-v1.1.1-Sideload.ipa Payload
+          otool -L Payload/WatchBridge.app/WatchBridge
+          if otool -L Payload/WatchBridge.app/WatchBridge | grep -q "libswiftPhotosUI"; then
+            echo "ERROR: libswiftPhotosUI.dylib linked (crashes iOS 15)!"
+            exit 1
+          fi
+          zip -qry artifacts/WatchBridgeIOS-v1.1.2-Sideload.ipa Payload
           rm -rf Payload
 
       - name: Build WatchBridge iOS 15.8 (TrollStore Extended Entitlements)
@@ -85,11 +90,16 @@ jobs:
           cp -R build/trollstore/Build/Products/Release-iphoneos/WatchBridge.app Payload/
           rm -rf Payload/WatchBridge.app/Watch Payload/WatchBridge.app/_CodeSignature
           ldid -SWatchBridgeApp/WatchBridgeIOS-TrollStore.entitlements Payload/WatchBridge.app/WatchBridge
-          echo "=== Verifying Info.plist & Entitlements inside TrollStore IPA ==="
+          echo "=== Verifying Info.plist, dylibs & Entitlements inside TrollStore IPA ==="
           plutil -p Payload/WatchBridge.app/Info.plist
           grep -q "NSBluetoothAlwaysUsageDescription" <(plutil -p Payload/WatchBridge.app/Info.plist)
+          otool -L Payload/WatchBridge.app/WatchBridge
+          if otool -L Payload/WatchBridge.app/WatchBridge | grep -q "libswiftPhotosUI"; then
+            echo "ERROR: libswiftPhotosUI.dylib linked (crashes iOS 15)!"
+            exit 1
+          fi
           ldid -e Payload/WatchBridge.app/WatchBridge
-          zip -qry artifacts/WatchBridgeIOS-v1.1.1-TrollStore.ipa Payload
+          zip -qry artifacts/WatchBridgeIOS-v1.1.2-TrollStore.ipa Payload
           rm -rf Payload
 
       - name: Build Standalone WatchBridgeWatch (watchOS 26.5 compatible)
@@ -107,7 +117,7 @@ jobs:
             build
           mkdir -p artifacts WatchPayload
           cp -R build/watch/Build/Products/Release-watchos/WatchBridgeWatch.app WatchPayload/
-          zip -qry artifacts/WatchBridgeWatch-v1.1.1-watchOS.ipa WatchPayload
+          zip -qry artifacts/WatchBridgeWatch-v1.1.2-watchOS.ipa WatchPayload
           rm -rf WatchPayload
 
       - name: Upload IPA Artifacts

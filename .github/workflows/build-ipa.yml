@@ -59,7 +59,10 @@ jobs:
         run: |
           mkdir -p artifacts Payload
           cp -R build/sideload/Build/Products/Release-iphoneos/WatchBridge.app Payload/
-          zip -qry artifacts/WatchBridgeIOS-v1.1.0-Sideload.ipa Payload
+          echo "=== Verifying Info.plist inside Sideload IPA ==="
+          plutil -p Payload/WatchBridge.app/Info.plist
+          grep -q "NSBluetoothAlwaysUsageDescription" <(plutil -p Payload/WatchBridge.app/Info.plist)
+          zip -qry artifacts/WatchBridgeIOS-v1.1.1-Sideload.ipa Payload
           rm -rf Payload
 
       - name: Build WatchBridge iOS 15.8 (TrollStore Extended Entitlements)
@@ -80,8 +83,13 @@ jobs:
         run: |
           mkdir -p artifacts Payload
           cp -R build/trollstore/Build/Products/Release-iphoneos/WatchBridge.app Payload/
+          rm -rf Payload/WatchBridge.app/Watch Payload/WatchBridge.app/_CodeSignature
           ldid -SWatchBridgeApp/WatchBridgeIOS-TrollStore.entitlements Payload/WatchBridge.app/WatchBridge
-          zip -qry artifacts/WatchBridgeIOS-v1.1.0-TrollStore.ipa Payload
+          echo "=== Verifying Info.plist & Entitlements inside TrollStore IPA ==="
+          plutil -p Payload/WatchBridge.app/Info.plist
+          grep -q "NSBluetoothAlwaysUsageDescription" <(plutil -p Payload/WatchBridge.app/Info.plist)
+          ldid -e Payload/WatchBridge.app/WatchBridge
+          zip -qry artifacts/WatchBridgeIOS-v1.1.1-TrollStore.ipa Payload
           rm -rf Payload
 
       - name: Build Standalone WatchBridgeWatch (watchOS 26.5 compatible)
@@ -99,7 +107,7 @@ jobs:
             build
           mkdir -p artifacts WatchPayload
           cp -R build/watch/Build/Products/Release-watchos/WatchBridgeWatch.app WatchPayload/
-          zip -qry artifacts/WatchBridgeWatch-v1.1.0-watchOS.ipa WatchPayload
+          zip -qry artifacts/WatchBridgeWatch-v1.1.1-watchOS.ipa WatchPayload
           rm -rf WatchPayload
 
       - name: Upload IPA Artifacts

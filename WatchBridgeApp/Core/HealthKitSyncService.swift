@@ -18,6 +18,13 @@ final class HealthKitSyncService: ObservableObject {
             }
             return
         }
+        // Avoid Objective-C NSException crash when installed via TrollStore/Free Sideload without HealthKit provisioning
+        guard Bundle.main.path(forResource: "embedded", ofType: "mobileprovision") != nil else {
+            DispatchQueue.main.async {
+                self.statusMessage = "Bản TrollStore: Lưu sức khỏe nội bộ trong WatchBridge (cần ký Apple Dev để ghi Apple Health)"
+            }
+            return
+        }
 
         let writeTypes: Set<HKSampleType> = Set([
             HKObjectType.quantityType(forIdentifier: .heartRate),

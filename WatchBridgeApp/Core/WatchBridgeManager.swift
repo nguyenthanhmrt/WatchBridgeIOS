@@ -97,7 +97,10 @@ final class WatchBridgeManager: NSObject, ObservableObject {
         super.init()
         loadSavedSettings()
         wireSubsystems()
-        startAllServices()
+        // Defer hardware/network/BLE engine startup slightly so iOS 15.8 finishes mounting SwiftUI WindowGroup cleanly
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            self?.startAllServices()
+        }
     }
 
     private func wireSubsystems() {

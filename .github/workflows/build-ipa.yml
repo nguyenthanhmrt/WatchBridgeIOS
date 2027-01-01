@@ -118,16 +118,18 @@ jobs:
       - name: Install Theos & SDKs
         run: |
           brew install ldid xz dpkg
-          git clone --recursive --depth 1 https://github.com/theos/theos.git $HOME/theos
-          curl -sSL https://github.com/theos/sdks/archive/refs/heads/master.tar.gz | tar -xz -C $HOME/theos/sdks --strip-components=1
+          git clone --recursive --depth 1 https://github.com/theos/theos.git "$HOME/theos"
+          mkdir -p "$HOME/theos/sdks"
+          curl -sSL https://github.com/theos/sdks/archive/refs/heads/master.tar.gz | tar -xz -C "$HOME/theos/sdks" --strip-components=1
+          ls -la "$HOME/theos/sdks"
 
       - name: Build Rootless .deb (iOS 15.8 arm64)
-        env:
-          THEOS: ${{ env.HOME }}/theos
-          THEOS_PACKAGE_SCHEME: rootless
         run: |
+          export THEOS="$HOME/theos"
+          export THEOS_PACKAGE_SCHEME=rootless
+          export PATH="/opt/homebrew/bin:$PATH"
           cd Tweak/WatchBridgeBulletinTweak
-          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+          make package FINALPACKAGE=1 THEOS="$HOME/theos" THEOS_PACKAGE_SCHEME=rootless
           mkdir -p ../../tweak-artifacts
           cp packages/*.deb ../../tweak-artifacts/
 

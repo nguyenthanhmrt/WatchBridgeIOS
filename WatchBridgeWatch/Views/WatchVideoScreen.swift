@@ -1,5 +1,7 @@
 import SwiftUI
 import AVKit
+import AVFoundation
+import CoreMedia
 
 /// Native AVKit video player on Apple Watch (watchOS 26.5) for YouTube, TikTok (9:16) & iPhone Local Videos
 /// with real-time 2-way playback sync and voice-driven YouTube search via iPhone iOS 15.8.

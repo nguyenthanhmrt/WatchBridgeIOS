@@ -59,7 +59,7 @@ jobs:
         run: |
           mkdir -p artifacts Payload
           cp -R build/sideload/Build/Products/Release-iphoneos/WatchBridge.app Payload/
-          zip -qry artifacts/WatchBridgeIOS-v1.0.0-Sideload.ipa Payload
+          zip -qry artifacts/WatchBridgeIOS-v1.1.0-Sideload.ipa Payload
           rm -rf Payload
 
       - name: Build WatchBridge iOS 15.8 (TrollStore Extended Entitlements)
@@ -81,7 +81,7 @@ jobs:
           mkdir -p artifacts Payload
           cp -R build/trollstore/Build/Products/Release-iphoneos/WatchBridge.app Payload/
           ldid -SWatchBridgeApp/WatchBridgeIOS-TrollStore.entitlements Payload/WatchBridge.app/WatchBridge
-          zip -qry artifacts/WatchBridgeIOS-v1.0.0-TrollStore.ipa Payload
+          zip -qry artifacts/WatchBridgeIOS-v1.1.0-TrollStore.ipa Payload
           rm -rf Payload
 
       - name: Build Standalone WatchBridgeWatch (watchOS 26.5 compatible)
@@ -99,7 +99,7 @@ jobs:
             build
           mkdir -p artifacts WatchPayload
           cp -R build/watch/Build/Products/Release-watchos/WatchBridgeWatch.app WatchPayload/
-          zip -qry artifacts/WatchBridgeWatch-v1.0.0-watchOS.ipa WatchPayload
+          zip -qry artifacts/WatchBridgeWatch-v1.1.0-watchOS.ipa WatchPayload
           rm -rf WatchPayload
 
       - name: Upload IPA Artifacts

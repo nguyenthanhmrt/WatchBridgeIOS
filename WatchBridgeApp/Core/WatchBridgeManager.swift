@@ -79,6 +79,7 @@ final class WatchBridgeManager: NSObject, ObservableObject {
 
     // Real-time Sync & Video Streaming State
     @Published var isRealtimeSyncEnabled: Bool = true
+    @Published var requireWebWatchPin: Bool = false
     @Published var realtimeRTTMs: Int = 0
     @Published var lastRealtimeSyncAt: Date?
     @Published var activeVideoStream: VideoStreamPayload?
@@ -88,6 +89,7 @@ final class WatchBridgeManager: NSObject, ObservableObject {
     @Published var youtubeSearchResults: [VideoSearchItem] = []
     @Published var isExtractingVideo: Bool = false
     @Published var videoStatusMessage: String = "Sẵn sàng phát YouTube, TikTok & Video sang Apple Watch"
+    private var latestCameraFrameBase64: String?
 
     @Published var isShowingCameraRemoteSheet: Bool = false
 
@@ -108,11 +110,21 @@ final class WatchBridgeManager: NSObject, ObservableObject {
         videoRelayServer.onLog = { [weak self] msg in
             self?.appendLog("[VideoRelay] \(msg)")
         }
+        videoRelayServer.onWebStateRequest = { [weak self] pin in
+            self?.buildWebWatchStateJSON(providedPin: pin)
+        }
+        videoRelayServer.onWebCommandReceived = { [weak self] body in
+            self?.handleWebWatchCommand(body) ?? false
+        }
 
-        // Combine BLE + LAN connection counts into unified transportMode
-        Publishers.CombineLatest(bleEngine.$subscribedCentralCount, lanServer.$connectedPeerCount)
+        // Combine BLE + LAN + Web Watch connection states into unified transportMode
+        Publishers.CombineLatest3(
+            bleEngine.$subscribedCentralCount,
+            lanServer.$connectedPeerCount,
+            videoRelayServer.$isWebWatchActive
+        )
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] bleCount, lanCount in
+            .sink { [weak self] bleCount, lanCount, webActive in
                 guard let self = self else { return }
                 if bleCount > 0 && lanCount > 0 {
                     self.transportMode = .dualActive
@@ -120,6 +132,9 @@ final class WatchBridgeManager: NSObject, ObservableObject {
                     self.transportMode = .wifiLan
                 } else if bleCount > 0 {
                     self.transportMode = .bleGatt
+                } else if webActive {
+                    self.transportMode = .webWatch
+                    self.isWatchAuthenticated = true
                 } else {
                     self.transportMode = .disconnected
                     self.isWatchAuthenticated = false
@@ -160,6 +175,7 @@ final class WatchBridgeManager: NSObject, ObservableObject {
         }
 
         cameraController.onPreviewFrameReady = { [weak self] frame in
+            self?.latestCameraFrameBase64 = frame.jpegBase64
             self?.sendPacket(type: .cameraFrame, value: frame, preferLAN: true, useBulkBLE: true)
         }
 
@@ -182,9 +198,140 @@ final class WatchBridgeManager: NSObject, ObservableObject {
     func startRealtimeSyncLoop() {
         realtimeTimer?.invalidate()
         realtimeTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            guard let self = self, self.isRealtimeSyncEnabled else { return }
+            guard let self = self else { return }
+            self.videoRelayServer.refreshWebWatchTimeout()
+            guard self.isRealtimeSyncEnabled else { return }
             self.pushRealtimeHeartbeat()
         }
+    }
+
+    // MARK: - Web Watch OS (Zero-Install Browser Bridge for Apple Watch watchOS 26.5)
+
+    private struct WebWatchStateDTO: Encodable {
+        let phoneEpochMs: Int64
+        let phoneName: String
+        let iosVersion: String
+        let phoneBattery: Int
+        let zaloCount: Int
+        let faceAccent: String
+        let flashlightOn: Bool
+        let notifications: [BridgeNotificationPayload]
+        let quickReplies: [String]
+        let activeCall: IncomingCallPayload?
+        let media: MediaStatePayload
+        let activeVideo: VideoStreamPayload?
+        let activeVideoIsPlaying: Bool
+        let youtubeResults: [VideoSearchItem]
+        let cameraFrameBase64: String?
+    }
+
+    private func buildWebWatchStateJSON(providedPin: String?) -> Data? {
+        if requireWebWatchPin, (providedPin ?? "") != pairingPin {
+            return Data("{\"error\":\"invalid_pin\"}".utf8)
+        }
+        var dto: WebWatchStateDTO!
+        let buildBlock = {
+            let battery = UIDevice.current.batteryLevel >= 0 ? Int((UIDevice.current.batteryLevel * 100).rounded()) : 100
+            dto = WebWatchStateDTO(
+                phoneEpochMs: Int64(Date().timeIntervalSince1970 * 1000),
+                phoneName: UIDevice.current.name,
+                iosVersion: UIDevice.current.systemVersion,
+                phoneBattery: battery,
+                zaloCount: self.recentNotifications.filter { $0.isZalo }.count,
+                faceAccent: self.faceConfig.accent.rawValue,
+                flashlightOn: self.quickToggles.flashlightOn,
+                notifications: Array(self.recentNotifications.prefix(15)),
+                quickReplies: self.quickReplies,
+                activeCall: self.activeCall,
+                media: self.mediaState,
+                activeVideo: self.activeVideoStream,
+                activeVideoIsPlaying: self.activeVideoIsPlaying,
+                youtubeResults: Array(self.youtubeSearchResults.prefix(8)),
+                cameraFrameBase64: self.cameraController.isRunning ? self.latestCameraFrameBase64 : nil
+            )
+        }
+        if Thread.isMainThread {
+            buildBlock()
+        } else {
+            DispatchQueue.main.sync(execute: buildBlock)
+        }
+        return try? JSONEncoder().encode(dto)
+    }
+
+    private func handleWebWatchCommand(_ body: Data) -> Bool {
+        guard let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+              let cmd = json["cmd"] as? String else {
+            return false
+        }
+        if requireWebWatchPin {
+            let p = json["pin"] as? String ?? ""
+            guard p == pairingPin else { return false }
+        }
+
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            switch cmd {
+            case "quickReply":
+                let reply = QuickReplyPayload(
+                    notificationID: UUID().uuidString,
+                    recordID: (json["recordID"] as? String) ?? "",
+                    bundleID: (json["bundleID"] as? String) ?? WatchBridgeConstants.zaloBundleID,
+                    recipientTitle: (json["title"] as? String) ?? "Zalo",
+                    replyText: (json["text"] as? String) ?? ""
+                )
+                let ok = self.bulletinBridge.sendQuickReplyToTweak(reply)
+                self.appendLog("Web Watch trả lời -> \(reply.recipientTitle): \"\(reply.replyText)\" (\(ok ? "Đã gửi SpringBoard" : "Chờ Tweak"))", important: true)
+
+            case "callAction":
+                if let raw = json["action"] as? String, let kind = CallActionKind(rawValue: raw) {
+                    let act = CallActionPayload(callID: self.activeCall?.id ?? "", action: kind, busyMessage: json["text"] as? String)
+                    _ = self.bulletinBridge.sendCallActionToTweak(act)
+                    if kind == .decline || kind == .busyReply { self.activeCall = nil }
+                }
+
+            case "media":
+                if let raw = json["action"] as? String, let kind = MediaCommandKind(rawValue: raw) {
+                    self.sendMediaCommand(kind)
+                }
+
+            case "camera":
+                if let raw = json["action"] as? String, let kind = CameraCommandKind(rawValue: raw) {
+                    self.handleRemoteCameraCommand(kind)
+                }
+
+            case "videoControl":
+                if let raw = json["action"] as? String, let kind = VideoControlAction(rawValue: raw) {
+                    self.sendVideoControl(kind)
+                }
+
+            case "videoSearch":
+                if let q = json["query"] as? String {
+                    self.searchYouTube(query: q, forwardToWatch: true)
+                }
+
+            case "videoSelect":
+                if let u = json["url"] as? String {
+                    self.castVideoURL(u)
+                }
+
+            case "ping":
+                self.playFindMyiPhoneAlert()
+                self.appendLog("Apple Watch (Web OS) đang Ping tìm iPhone!", important: true)
+
+            case "toggle":
+                if let key = json["key"] as? String {
+                    var next = self.quickToggles
+                    if key == "doNotDisturb" { next.doNotDisturb.toggle() }
+                    if key == "theaterMode" { next.theaterMode.toggle() }
+                    if key == "flashlightOn" { next.flashlightOn.toggle() }
+                    self.updateQuickToggles(next)
+                }
+
+            default:
+                break
+            }
+        }
+        return true
     }
 
     func pushRealtimeHeartbeat() {

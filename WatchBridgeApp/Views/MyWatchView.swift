@@ -13,6 +13,7 @@ struct MyWatchView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     watchHeroCard
+                    webWatchQuickConnectCard
                     quickControlsGrid
                     zaloSpotlightCard
                     mediaRemoteCard
@@ -85,6 +86,61 @@ struct MyWatchView: View {
                     .foregroundColor(.white.opacity(0.65))
             }
             Spacer(minLength: 0)
+        }
+        .watchCard()
+    }
+
+    private var webWatchQuickConnectCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Image(systemName: "safari.fill")
+                    .foregroundColor(WatchTheme.cyanRing)
+                Text("Mở trên Apple Watch (Không cần cài app Watch)")
+                    .font(.caption.weight(.bold))
+                    .foregroundColor(.white)
+                Spacer()
+                if manager.videoRelayServer.isWebWatchActive {
+                    Text("ĐANG NỐI")
+                        .font(.system(size: 9, weight: .black))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(WatchTheme.healthGreen.opacity(0.22))
+                        .foregroundColor(WatchTheme.healthGreen)
+                        .clipShape(Capsule())
+                }
+            }
+
+            Text("Wi-Fi nhà: \(manager.videoRelayServer.webWatchWiFiURL)\nHotspot iPhone: \(manager.videoRelayServer.webWatchHotspotURL)")
+                .font(.caption2.monospaced())
+                .foregroundColor(WatchTheme.watchOrange)
+
+            HStack(spacing: 8) {
+                Button(action: {
+                    UIPasteboard.general.string = manager.videoRelayServer.webWatchWiFiURL
+                    manager.appendLog("Đã sao chép link Web Watch (Wi-Fi)", important: true)
+                }) {
+                    Label("Chép link Wi-Fi", systemImage: "doc.on.doc")
+                        .font(.caption2.weight(.bold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 7)
+                        .background(WatchTheme.cardElevated)
+                        .foregroundColor(.white)
+                        .cornerRadius(8)
+                }
+
+                Button(action: {
+                    UIPasteboard.general.string = manager.videoRelayServer.webWatchHotspotURL
+                    manager.appendLog("Đã sao chép link Web Watch (Hotspot 172.20.10.1)", important: true)
+                }) {
+                    Label("Chép Hotspot", systemImage: "personalhotspot")
+                        .font(.caption2.weight(.bold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 7)
+                        .background(WatchTheme.cyanRing.opacity(0.2))
+                        .foregroundColor(WatchTheme.cyanRing)
+                        .cornerRadius(8)
+                }
+            }
         }
         .watchCard()
     }

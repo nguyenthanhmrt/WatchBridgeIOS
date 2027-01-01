@@ -42,6 +42,7 @@ public enum BridgeTransportMode: String, Codable, CaseIterable {
     case disconnected = "Chưa kết nối"
     case bleGatt = "Bluetooth BLE"
     case wifiLan = "Wi-Fi LAN"
+    case webWatch = "Web Watch LAN"
     case dualActive = "BLE + Wi-Fi LAN"
 }
 

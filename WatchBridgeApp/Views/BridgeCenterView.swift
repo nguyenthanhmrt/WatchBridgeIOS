@@ -119,10 +119,14 @@ struct BridgeCenterView: View {
                 .font(.subheadline.weight(.bold))
                 .foregroundColor(.white)
 
-            Text("• Có Jailbreak (Dopamine / palera1n): Cài gói `com.watchbridge.bulletin_1.0.0_iphoneos-arm64.deb` qua Sileo/Zebra để tự động bắt 100% thông báo Zalo, cuộc gọi, MediaRemote và hỗ trợ Trả lời nhanh từ Watch.\n• Chỉ có TrollStore (chưa JB): Cài bản `WatchBridgeIOS-TrollStore.ipa`, hoặc gắn URL tự động vào Phím tắt (Shortcuts).")
+            Text("• Không cần cài app lên Watch (Khuyên dùng): Tải miễn phí µBrowser ngay trên App Store của Apple Watch → nhập \(manager.videoRelayServer.webWatchWiFiURL) (khi chung Wi-Fi) hoặc \(manager.videoRelayServer.webWatchHotspotURL) (khi bật Điểm phát sóng iPhone) rồi lưu Bookmark.\n• Có Jailbreak (Dopamine / palera1n): Cài gói `com.watchbridge.bulletin_1.0.0_iphoneos-arm64.deb` qua Sileo để tự động bắt 100% thông báo Zalo, cuộc gọi, MediaRemote và Trả lời nhanh từ Watch.")
                 .font(.caption)
                 .foregroundColor(.white.opacity(0.82))
                 .fixedSize(horizontal: false, vertical: true)
+
+            Toggle("Yêu cầu nhập mã PIN trên Web Watch", isOn: $manager.requireWebWatchPin)
+                .font(.caption)
+                .tint(WatchTheme.watchOrange)
 
             Button(action: {
                 UIPasteboard.general.string = "watchbridge://notify?app=zalo&title=Zalo&body=Tin+nhắn+mới"
